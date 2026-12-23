@@ -11,7 +11,7 @@ GitHub can now switch pull requests off, but a real "no contributions" posture i
 ## Install
 
 ```sh
-gh extension install sbabicz/gh-lockdown --pin c56e40b1ab73d14665b6e84158bcfa78385e1d47   # v1.0.0
+gh extension install sbabicz-labs/gh-lockdown --pin c56e40b1ab73d14665b6e84158bcfa78385e1d47   # v1.0.0
 ```
 
 The hash pins the install to version 1.0.0, see [Versions](#versions). Without `--pin` you get the newest commit, and `gh extension upgrade` moves you along with the branch.
@@ -97,7 +97,7 @@ A version is added to this table in the commit after its release, because a comm
 ### Get exactly one version
 
 ```sh
-gh extension install sbabicz/gh-lockdown --pin c56e40b1ab73d14665b6e84158bcfa78385e1d47   # v1.0.0
+gh extension install sbabicz-labs/gh-lockdown --pin c56e40b1ab73d14665b6e84158bcfa78385e1d47   # v1.0.0
 gh extension list                                         # shows gh lockdown with the first 8 characters of that hash
 ```
 
@@ -105,14 +105,14 @@ A pinned extension stays on its commit: `gh extension upgrade` refuses to touch 
 
 ```sh
 gh extension remove lockdown
-gh extension install sbabicz/gh-lockdown --pin OTHER_HASH
+gh extension install sbabicz-labs/gh-lockdown --pin OTHER_HASH
 ```
 
 ### Check a version
 
 ```sh
-git ls-remote https://github.com/sbabicz/gh-lockdown v1.0.0   # prints the commit the tag names: compare it with the table
-gh release verify v1.0.0 -R sbabicz/gh-lockdown   # checks GitHub's signed record of that release
+git ls-remote https://github.com/sbabicz-labs/gh-lockdown v1.0.0   # prints the commit the tag names: compare it with the table
+gh release verify v1.0.0 -R sbabicz-labs/gh-lockdown   # checks GitHub's signed record of that release
 git rev-parse HEAD   # inside a clone: the commit you are on
 ```
 
