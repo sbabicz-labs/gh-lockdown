@@ -86,7 +86,7 @@ Publish the hash next to the version, and tell users to pin to the hash.
 
 ## Versions
 
-Every version is a release whose tag names one commit. In this repository a tag cannot be moved or deleted and a release cannot be changed, by anyone, the owner included. So the commit hash is the version: ask for that hash and you get exactly these files, or an error.
+Every version is a release whose tag names one commit. In this repository a tag cannot be moved or deleted, and the files of a release cannot be replaced, by anyone, the owner included. Only the text of the release notes can still be edited. So the commit hash is the version: ask for that hash and you get exactly these files, or an error.
 
 | Version | Date | Commit |
 | --- | --- | --- |
