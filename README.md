@@ -52,7 +52,7 @@ The audit only reads. `--apply` writes the settings below and then audits again,
 | Default workflow token | read-only, cannot approve pull requests |
 | Fork pull request workflows | approval required for all external contributors |
 | Interaction limit | collaborators only, which also blocks commit comments |
-| Releases | immutable: once published, a release cannot be changed and its tag cannot be reused |
+| Releases | immutable: once published, the files and the tag of a release cannot be changed, and the tag cannot be reused. The notes text can still be edited |
 | Tags | a ruleset named `gh-lockdown tags` covers every tag: it cannot be moved or deleted, and nobody is on the bypass list, admins included. New tags can still be created |
 | Actions in workflows (`--actions=local` only) | must be pinned to a full commit hash, never to a tag or branch |
 
