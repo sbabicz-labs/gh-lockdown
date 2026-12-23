@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# gh-lockdown: make public GitHub repos look-but-don't-touch.
+# Audits by default, --apply enforces. Needs gh, authenticated as a repo admin.
+# Runs on the bash 3.2 that macOS ships.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: gh lockdown [--apply] [--actions=off|local] OWNER/REPO...
+
+Audits (default) or enforces (--apply) a no-contributions posture:
+  pull requests, issues, wiki, projects, discussions   off
+  GitHub Actions                                       off (--actions=local: on, but only
+                                                       actions that live in your own repos)
+  workflow token                                       read-only, cannot approve pull requests
+  fork pull request workflows                          need approval for every outside contributor
+  comments from non-collaborators                      blocked (interaction limit)
+
+Exit status: 0 locked down, 1 drift found, 2 usage error.
+EOF
+}
+
+# The posture we want, one key=value per line.
+want() {
+  cat <<EOF
+pull_requests=false
+issues=false
+wiki=false
+projects=false
+discussions=false
+actions=$([ "$actions" = local ] && echo local_only || echo off)
+workflow_token=read
+workflow_approves_prs=false
+fork_pr_approval=all_external_contributors
+interaction_limit=collaborators_only
+EOF
+}
+
+# The posture a repo has, in the same format. Chained with && so that one
+# failed call fails the whole read (bash 3.2 has no inherit_errexit).
+state() {
+  local limit
+  gh api "repos/$1" --jq '"pull_requests=\(.has_pull_requests)", "issues=\(.has_issues)",
+    "wiki=\(.has_wiki)", "projects=\(.has_projects)", "discussions=\(.has_discussions)"' &&
+  gh api "repos/$1/actions/permissions" \
+    --jq '"actions=\(if .enabled then .allowed_actions else "off" end)"' &&
+  gh api "repos/$1/actions/permissions/workflow" \
+    --jq '"workflow_token=\(.default_workflow_permissions)",
+          "workflow_approves_prs=\(.can_approve_pull_request_reviews)"' &&
+  gh api "repos/$1/actions/permissions/fork-pr-contributor-approval" \
+    --jq '"fork_pr_approval=\(.approval_policy)"' &&
+  limit=$(gh api "repos/$1/interaction-limits" --jq '.limit // "none"') &&
+  echo "interaction_limit=${limit:-none}"
+}
+
+# Prints one line per setting; returns 1 on drift or if the repo can't be read.
+audit() {
+  local cur
+  cur=$(state "$1") || { echo "  cannot read settings (admin access needed)" >&2; return 1; }
+  { echo "$cur"; echo ---; want; } | awk -F= '
+    $0 == "---" { wanted = 1; next }
+    !wanted { have[$1] = $2; next }
+    { ok = (have[$1] == $2); if (!ok) bad = 1
+      printf "  %-5s %-22s %s%s\n", ok ? "ok" : "DRIFT", $1, have[$1], ok ? "" : " (want " $2 ")" }
+    END { exit bad }'
+}
+
+enforce() {
+  gh api --silent -X PATCH "repos/$1" -F has_pull_requests=false -F has_issues=false \
+    -F has_wiki=false -F has_projects=false -F has_discussions=false
+  # Token and fork defaults are set even when Actions ends up off, so that
+  # switching Actions back on later starts from a safe place.
+  gh api --silent -X PUT "repos/$1/actions/permissions/workflow" \
+    -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false
+  gh api --silent -X PUT "repos/$1/actions/permissions/fork-pr-contributor-approval" \
+    -f approval_policy=all_external_contributors
+  if [ "$actions" = local ]; then
+    gh api --silent -X PUT "repos/$1/actions/permissions" -F enabled=true -f allowed_actions=local_only
+  else
+    gh api --silent -X PUT "repos/$1/actions/permissions" -F enabled=false
+  fi
+  # ponytail: GitHub caps interaction limits at six months, so this one setting
+  # expires. Re-run --apply twice a year (the audit flags it as drift when it lapses).
+  gh api --silent -X PUT "repos/$1/interaction-limits" -f limit=collaborators_only -f expiry=six_months
+}
+
+main() {
+  local apply=0 rc=0 a r
+  local repos=()
+  for a in "$@"; do
+    case $a in
+      --apply) apply=1 ;;
+      --actions=off | --actions=local) actions=${a#*=} ;;
+      -h | --help) usage; exit 0 ;;
+      *)
+        # Names go straight into API paths, so accept nothing but OWNER/REPO.
+        [[ $a =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { usage >&2; exit 2; }
+        repos+=("$a") ;;
+    esac
+  done
+  [ ${#repos[@]} -gt 0 ] || { usage >&2; exit 2; }
+
+  for r in "${repos[@]}"; do
+    echo "$r"
+    if [ $apply = 1 ]; then enforce "$r"; fi
+    audit "$r" || rc=1
+  done
+  exit $rc
+}
+
+actions=off
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0   # sourced by test.sh
+main "$@"
